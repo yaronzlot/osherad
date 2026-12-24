@@ -1,0 +1,195 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14532d"><title>השוואת מחירים מקבלות</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14211b;--mut:#5d6b64;--line:#d8e0db;--brand:#14532d;--up:#b42318;--down:#087443}
+@media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19221d;--ink:#e8efeb;--mut:#9aaba2;--line:#2c3a32;--up:#ff8a7e;--down:#5fd39a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,Arial,sans-serif}
+header{position:sticky;top:0;background:var(--brand);color:#fff;padding:12px}h1{font-size:20px;margin:0 0 8px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{padding:8px 2px;font-size:14px}.tabs .on{background:#bbf7d0;color:#14211b;font-weight:700}
+main{padding:0 12px 40px;max-width:640px;margin:auto}
+.sum{padding:12px 0;color:var(--mut)}
+.it{background:var(--card);border-bottom:1px solid var(--line);padding:12px}
+.top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+.h{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-top:4px}
+.up{color:var(--up)}.down{color:var(--down)}
+form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight:700}
+#toast{position:fixed;bottom:16px;inset-inline:16px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;display:none}
+</style></head><body>
+<header><h1>השוואת מחירים מקבלות</h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
+<div class="tabs"></div></header><main id="m"></main><div id="toast"></div>
+<script>
+const parse=t=>t.trim().split('\n').map(l=>{const [code,name,qty,total,k]=l.split('|').map(s=>s.trim());return{code,name,qty:+qty,total:+total,kg:k==='k'}});
+const BASE=[{store:'אושר עד קריית ביאליק',date:'2026-12-02',items:parse(`7296102007365|חנוכיה קריסטל|1|19.90
+7290120320055|כוסות יהלום 250 מ״ל|3|10.00
+7290108351507|מרכך מקסימה אינספריי|2|39.80
+7290105968654|רביולי בטטה שטראוס|1|12.90
+3989539|רביולי גבינה קלאסי|1|12.90
+7290020711182|מוצרלה סיציליאנית|1|24.90
+7290019635659|קשקבל משולש|1|22.90
+7290011499365|חלומי 24% גד|1|13.90
+3726615|טופו הבית משק ויילר|4|19.60
+8005110170300|עגבניות חתוכות דק מוטי|2|30.00
+901640|פיתה זעתר|2|25.80
+901336|לחמניה מיוחדת|3|50.70
+901848|בייגלה|1|11.90
+9068825|אגוז קלוף|0.25|17.36|k
+9069051|פקאן טבעי|0.37|36.43|k
+9068856|בוטן קלוי|0.34|10.14|k
+2111337|רוטב עגבניות מרוכז|4|15.00
+208213|שעועית לבנה ברוטב יכין|2|17.80
+7290113192485|מלפפון בחומץ 10-12|3|28.50
+7290113192478|מלפפון במלח 10-12|1|9.50
+7290100700396|אורז יסמין סוגת 1 ק״ג|1|10.90
+211442|אורז פרסי סוגת 1 ק״ג|1|10.90
+8076809580144|פרפלה ברילה מס׳ 65|2|12.00
+8076802085936|פסטה ברילה קונצ׳ילה|1|6.00
+60880|ספגטי אסם 500 ג|1|4.90
+7290107871990|צינורות אסם 500 ג|1|4.90
+4015400598411|תחבושות אולוויז|1|34.90
+96619420100|תרסיס שמן קנולה קירקלנד|1|19.90
+7290100924457|כדוריות סוד לאסלה|2|20.00
+211503|סוכר סוגת 1 ק״ג|1|4.90
+7290119372560|צ׳יטוס קראנצ׳ בוטנים|3|11.70
+8745239|תפוצ׳יפס אקסטרה טבעי|1|3.90
+7290010117864|דוריטוס חריף אש|1|3.90
+66318|במבה 80 ג|1|3.90
+7290111566240|שניצל דק צמחוני צ׳ילי|1|29.90
+7290111566752|שניצל תירס טבעול 693 ג|1|29.90
+2253006|שום כתוש דורות 200 ג|2|29.80
+7290015855952|כרובית ארוזה|1|9.90
+7290019600053|עגבניות שרי עגול|1|20.90
+7290019693222|ברוקולי ערוגות|1|16.90
+9000900|בצל|0.84|4.11|k
+9001105|בטטה|2.32|11.37|k
+9000931|בצל אדום|0.83|4.89|k
+9005615|אבוקדו|1.18|5.76|k
+9000207|מלפפון|2.23|13.15|k
+9000504|כרוב לבן|1.52|4.41|k
+9009415|לבבות חסה קיסר|2|16.00
+9000122|עגבניה|1.33|9.18|k
+9009057|בזיליקום ערוגות|1|8.00
+9009026|תרד עלים ערוגות|1|8.00
+9009040|עלי רוקט ערוגות|1|11.90
+9009378|נענע ערוגות|1|3.67
+9009347|פטרוזיליה ערוגות|1|3.66
+9008975|כוסברה ערוגות|1|4.67
+8850206250592|רוטב סרירצ׳ה|1|15.90
+7290105366047|טחינה לבנה אחלה 400 ג|1|4.90
+4710964104916|שמן שומשום טהור|1|19.90
+7290104061431|חומוס עם צנוברים אחלה|1|9.90
+7290104061448|חומוס עם חריף אחלה|1|9.90
+7290110115869|קוקה קולה זירו 1.5 ל|4|31.60
+901046|פיקדון בקבוק|4|1.20
+7290116932033|חמאה תנובה 200 ג|3|26.70
+7290011018917|מארז קוקה קולה זירו|2|31.40
+901114|פיקדון פחיות|2|3.60
+4125721|שמנת לבישול 15%|3|27.90
+7290102396665|פרוסות גבינה נעם 15%|1|18.90
+7290014890671|גבינה בולגרית קלאסית|2|37.80
+2868996|קוטג׳ 5% טרה 250 ג|3|18.60
+7290012823602|נייר טואלט לבן סופט|1|29.90
+7290110565527|דנונה פרו טבעי 1.5%|4|24.00
+7290112495433|דליפקאן 400 ג|2|35.00
+7290114311328|חלב נטול לקטוז 2%|1|9.20
+7290110325619|משקה שיבולת שועל אלטרנטיב|1|12.20
+7290102398065|חלב טרה 3% 2 ליטר|1|14.40`)},{store:'אושר עד קריית ביאליק',date:'2026-12-24',items:parse(`8720181885594|תחליב דאב בניחוח עדי|2|15.80
+7290019600053|עגבניות שרי עגול|1|14.50
+7290019600022|עגבניות שרי ליקופן|1|15.50
+850022543043|מארז אוכמניות כ-300 ג|1|24.90
+739608182916|תות שדה כ-250 ג|1|18.90
+7290108351507|מרכך מקסימה אינספריי|2|39.80
+4015400598411|תחבושות אולוויז|1|34.90
+7290104857409|מגבונים קשת ללא בישום|2|19.80
+7290101869733|ג׳ל למדיח פיניש לימון|2|36.00
+7290017617824|טונה במים סטארקיסט 4|2|42.00
+7290112357113|גרגירי חומוס שטראוס|1|6.00
+7290110559014|שעועית שחורה שטראוס|2|12.00
+7290105369147|שוקולד פירות יער ספל|2|24.00
+901640|פיתה זעתר|1|12.90
+901336|לחמניה מיוחדת|4|67.60
+9069495|פאפיה|0.25|7.31|k
+7290017947921|לחמניות המבורגר אנג׳ל|1|7.90
+8005110170300|עגבניות חתוכות דק מוטי|2|35.00
+2111337|רוטב עגבניות מרוכז|4|15.00
+208329|תירס גרעינים יכין|2|16.00
+7290010429554|שמן זית כתית קלאסי|1|29.90
+8076809580144|פרפלה ברילה מס׳ 65|1|7.90
+7290100700396|אורז יסמין סוגת 1 ק״ג|1|10.90
+70353|מרק בצל אסם|1|19.90
+7290019245506|שמן קנולה אלומות 1 ל|2|15.80
+8006540847299|ראש למברשת שיניים חשמלית|1|69.90
+7290014325241|שומשום מיה 800 ג|1|19.90
+7290112968708|שניצל תירס טבעול 1.3|1|39.90
+8343572|אגרול סיני שף האופים|1|19.90
+8343619|פסטלים תפו״א שף האופים|1|19.90
+2757535|בורקס פילו אצבעות|1|15.00
+2109372|בורקס פילו גבינה|1|15.00
+2253006|שום כתוש דורות 200 ג|1|14.90
+7290010868292|תפוח אדמה לבן|1|29.90
+9003369|אפרסמון|1.49|20.77|k
+9001105|בטטה|3.16|18.62|k
+9008319|ענבים שחורים|0.72|18.54|k
+9005615|אבוקדו|1.11|7.67|k
+9001501|פלפל אדום|0.86|5.09|k
+9005172|קלמנטינה|1.48|8.74|k
+9001808|קישוא|1.13|7.82|k
+9001419|חציל|0.67|3.27|k
+9000122|עגבניה|1.71|11.80|k
+7290019693222|ברוקולי ערוגות|1|16.90
+9000511|כרוב אדום|1.51|7.40|k
+9000207|מלפפון|0.98|9.68|k
+9000504|כרוב לבן|1.44|4.16|k
+9009057|בזיליקום ערוגות|2|18.00
+7290118422785|רוטב סויה אסם|1|16.90
+7290118422686|רוטב צ׳ילי מתוק אסם|1|16.90
+8007178223547|קרם מצומצם עם חומץ בלסמי|1|22.90
+7290104061431|חומוס עם צנוברים אחלה|1|9.90
+7290015321211|כמון פרג 250 ג|1|25.90
+7290104061448|חומוס עם חריף אחלה|1|9.90
+4125721|שמנת לבישול 15%|2|18.60
+7290116932033|חמאה תנובה 200 ג|1|8.90
+7290102396672|פרוסות גבינה נעם 9%|1|27.90
+7290117268681|גאודה מגורדת|1|30.00
+7290019635031|מוצרלה בוראטה|2|30.00
+2133162|גבינה בולגרית קלאסית (2133162)|1|20.90
+7290014890145|גבינת שמנת טבעי|1|12.90
+7290020711069|גבינת שמנת זיתי קלמטה|1|14.90
+7290012823602|נייר טואלט לבן סופט|1|29.90
+191652|טישו קלינקס 3×90|1|9.90
+7290112495433|דליפקאן 400 ג|2|35.00
+7290107958035|מארז דנונה במתיקות 8|1|20.20
+7290114311328|חלב נטול לקטוז 2%|2|18.40
+7290102398065|חלב טרה 3% 2 ליטר|1|14.40
+137513|חטיפי גלידה קרמיסימו|1|49.90
+1780428|שלגוני לייט נסטלה|1|26.90
+6112015100942|מגב דגם 6|1|9.90`)}];
+const KEY='receipts-compare-v1';let mine=[];try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+let tab='cmp';const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const all=()=>[...BASE,...mine].sort((a,b)=>a.date.localeCompare(b.date));
+const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
+p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
+return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
+const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',add:'הוספה'};
+function render(){
+document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
+if(tab==='add')return addView();
+const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(q));
+if(tab!=='all')L=L.filter(p=>p.h.length>1);
+if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
+L.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)||a.name.localeCompare(b.name,'he'));
+$('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
+function addView(){$('m').innerHTML=`<form id="f"><div class="sum">שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
+<input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
+<textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
+mine.map((r,i)=>`<div class="h"><span>${day(r.date)}, ${esc(r.store)} (${r.items.length})</span><button data-del="${i}" style="width:auto">מחק</button></div>`).join('');
+$('f').onsubmit=e=>{e.preventDefault();const f=e.target.elements,items=parse(f.rows.value);
+const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
+if(bad>=0)return toast('שורה '+(bad+1)+' לא תקינה');
+mine.push({store:f.store.value.trim(),date:f.date.value,items});save('הקבלה נשמרה')}}
+function save(msg){try{localStorage.setItem(KEY,JSON.stringify(mine));toast(msg)}catch(e){toast('השמירה במכשיר נכשלה')}render()}
+document.onclick=e=>{const d=e.target.dataset;if(d.t){tab=d.t;render()}if(d.del!==undefined&&confirm('למחוק את הקבלה?')){mine.splice(+d.del,1);save('הקבלה נמחקה')}};
+$('q').oninput=()=>{if(tab==='add')tab='all';render()};render();
+</script></body></html>
