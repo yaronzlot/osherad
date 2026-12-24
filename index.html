@@ -14,6 +14,9 @@ main{padding:0 12px 40px;max-width:640px;margin:auto}
 .h{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-top:4px}
 .up{color:var(--up)}.down{color:var(--down)}
 form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight:700}
+.drop{margin-top:8px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;background:var(--card);cursor:pointer}
+.drop.over{border-color:var(--brand);background:#e8f5ee}
+.meta{margin-top:8px;font-size:14px;color:var(--mut)}
 #toast{position:fixed;bottom:16px;inset-inline:16px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;display:none}
 </style></head><body>
 <header><h1>השוואת מחירים מקבלות</h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
@@ -196,11 +199,117 @@ let tab='cmp';
 const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const all=()=>[...BASE,...mine].sort((a,b)=>a.date.localeCompare(b.date));
-const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',3500)};
 
 function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
 p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
+
+function normCharset(cs){
+  const s=(cs||'utf-8').toLowerCase().replace(/[^a-z0-9-]/g,'');
+  if(s==='windows1255'||s==='cp1255')return 'windows-1255';
+  if(s==='iso88598'||s==='8859-8')return 'iso-8859-8';
+  return s||'utf-8';
+}
+
+function decodeBytes(bytes,charset){
+  try{return new TextDecoder(normCharset(charset)).decode(bytes)}
+  catch{return new TextDecoder('utf-8',{fatal:false}).decode(bytes)}
+}
+
+function decodeQuotedPrintable(input,charset){
+  const unwrapped=input.replace(/=\r?\n/g,'');
+  const bytes=[];
+  for(let i=0;i<unwrapped.length;i++){
+    const ch=unwrapped[i];
+    if(ch==='='&&/^[0-9A-Fa-f]{2}$/.test(unwrapped.slice(i+1,i+3))){
+      bytes.push(parseInt(unwrapped.slice(i+1,i+3),16));
+      i+=2;
+    }else bytes.push(unwrapped.charCodeAt(i)&0xff);
+  }
+  return decodeBytes(new Uint8Array(bytes),charset);
+}
+
+function decodeBase64(input,charset){
+  const bin=atob(input.replace(/\s+/g,''));
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  return decodeBytes(bytes,charset);
+}
+
+function extractHtmlFromMht(mhtText){
+  const bMatch=mhtText.match(/boundary="?([^"\r\n;]+)"?/i);
+  if(!bMatch)return mhtText;
+  const boundary=bMatch[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const parts=mhtText.split(new RegExp(`--${boundary}(?:--)?`));
+  for(const part of parts){
+    if(!/Content-Type:\s*text\/html/i.test(part))continue;
+    const cs=part.match(/charset="?([^"\r\n;]+)"?/i)?.[1]||'utf-8';
+    const enc=(part.match(/Content-Transfer-Encoding:\s*([^\r\n;]+)/i)?.[1]||'').trim().toLowerCase();
+    const idx=part.search(/\r?\n\r?\n/);
+    if(idx===-1)continue;
+    const body=part.slice(idx).replace(/^\r?\n\r?\n/,'').trim();
+    if(enc==='quoted-printable')return decodeQuotedPrintable(body,cs);
+    if(enc==='base64')return decodeBase64(body,cs);
+    return body;
+  }
+  return mhtText;
+}
+
+function parseNum(s){
+  const n=parseFloat(String(s||'').replace(/[^\d.-]/g,''));
+  return Number.isFinite(n)?n:NaN;
+}
+
+function parseMhtReceipt(mhtText){
+  const html=extractHtmlFromMht(mhtText);
+  const docHtml=new DOMParser().parseFromString(html,'text/html');
+  const text=(docHtml.body?.innerText||docHtml.body?.textContent||'').replace(/\u00a0/g,' ');
+
+  let store='';
+  const storeMatch=text.match(/אושר\s*עד[^\n\r]*/);
+  if(storeMatch){
+    store=storeMatch[0].split(/[–—-]/)[0].trim();
+    const branchMatch=text.match(/(?:סניף|קריית\s+[^\n\r,]+|תל\s+אביב[^\n\r,]*|ירושלים[^\n\r,]*|חיפה[^\n\r,]*|בני\s+ברק[^\n\r,]*|אשדוד[^\n\r,]*|באר\s+שבע[^\n\r,]*)/);
+    if(branchMatch&&!store.includes(branchMatch[0].trim()))store+=' '+branchMatch[0].trim();
+  }
+
+  let date='';
+  const dmy=text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/);
+  if(dmy){
+    const d=dmy[1].padStart(2,'0'),m=dmy[2].padStart(2,'0');
+    const y=dmy[3].length===2?'20'+dmy[3]:dmy[3];
+    date=`${y}-${m}-${d}`;
+  }
+
+  const rows=[];
+  for(const tr of docHtml.querySelectorAll('tr')){
+    const cells=[...tr.querySelectorAll('th,td')].map(c=>c.textContent.replace(/\s+/g,' ').trim()).filter(Boolean);
+    if(cells.length<3)continue;
+    const codeMatch=cells.find(c=>/^\d{5,14}$/.test(c));
+    const nums=cells.map(parseNum).filter(n=>!Number.isNaN(n));
+    if(!codeMatch||nums.length<2)continue;
+
+    const code=codeMatch;
+    const total=nums[nums.length-1];
+    let qty=1,kg=false;
+    const kgCell=cells.find(c=>/(\d+(?:[.,]\d+)?)\s*(?:ק"ג|ק״ג|kg)\b/i.test(c));
+    if(kgCell){
+      const m=kgCell.match(/(\d+(?:[.,]\d+)?)\s*(?:ק"ג|ק״ג|kg)\b/i);
+      if(m){qty=parseNum(m[1]);kg=true;}
+    }else if(nums.length>=3){
+      const cand=nums.find(n=>n!==+code&&n!==total&&n>0&&n<100);
+      if(cand)qty=cand;
+    }
+
+    const name=cells
+      .filter(c=>c!==code&&c!==kgCell&&!/^[₪\d.,\s-]+$/.test(c))
+      .sort((a,b)=>b.length-a.length)[0]||'פריט ללא שם';
+
+    if(code&&qty>0&&total>0)rows.push(`${code}|${name}|${qty}|${total.toFixed(2)}${kg?'|k':''}`);
+  }
+
+  return{store,date,rowsText:rows.join('\n'),count:rows.length};
+}
 
 const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',add:'הוספה'};
 function render(){
@@ -212,12 +321,42 @@ if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
 L.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)||a.name.localeCompare(b.name,'he'));
 $('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.${cloudReady?' · מסונכרן לענן':''}</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
 
-function addView(){$('m').innerHTML=`<form id="f"><div class="sum">שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
+function addView(){$('m').innerHTML=`
+<div id="drop" class="drop">גרור לכאן קובץ <b>.mht / .mhtml</b> או לחץ לבחירה<input id="mhtFile" type="file" accept=".mht,.mhtml,message/rfc822,text/html" hidden></div>
+<div id="mhtMeta" class="meta"></div>
+<form id="f"><div class="sum">שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
 <input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
-<textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
+<textarea name="rows" rows="10" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
 mine.map((r,i)=>`<div class="h"><span>${day(r.date)}, ${esc(r.store)} (${r.items.length})</span><button data-del="${i}" style="width:auto">מחק</button></div>`).join('');
 
-$('f').onsubmit=async e=>{
+const form=$('f'),fileInput=$('mhtFile'),drop=$('drop'),meta=$('mhtMeta');
+
+async function handleMhtFile(file){
+  if(!file)return;
+  try{
+    const buf=await file.arrayBuffer();
+    const raw=new TextDecoder('utf-8',{fatal:false}).decode(buf);
+    const parsed=parseMhtReceipt(raw);
+    if(parsed.store)form.elements.store.value=parsed.store;
+    if(parsed.date)form.elements.date.value=parsed.date;
+    if(parsed.rowsText)form.elements.rows.value=parsed.rowsText;
+    meta.textContent=parsed.count
+      ?`נקלטו ${parsed.count} שורות מתוך ${file.name} — בדוק ודלג על שמירה אם צריך`
+      :`הקובץ ${file.name} נקרא, אך לא זוהו שורות טבלה אוטומטית`;
+    toast(parsed.count?`חולצו ${parsed.count} פריטים`:'לא זוהו פריטים אוטומטית');
+  }catch(err){
+    console.error(err);
+    toast('שגיאה בקריאת קובץ MHT');
+  }
+}
+
+drop.onclick=()=>fileInput.click();
+fileInput.onchange=()=>handleMhtFile(fileInput.files?.[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');handleMhtFile(e.dataTransfer?.files?.[0])};
+
+form.onsubmit=async e=>{
   e.preventDefault();
   const f=e.target.elements,items=parse(f.rows.value);
   const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
