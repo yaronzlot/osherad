@@ -18,7 +18,29 @@ form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight
 </style></head><body>
 <header><h1>השוואת מחירים מקבלות</h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
 <div class="tabs"></div></header><main id="m"></main><div id="toast"></div>
-<script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
+import {
+  getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAGnm826m3sg70mljpR2iNRIAQuC_XFUGo",
+  authDomain: "osherad-c78ee.firebaseapp.com",
+  projectId: "osherad-c78ee",
+  storageBucket: "osherad-c78ee.firebasestorage.app",
+  messagingSenderId: "28787143220",
+  appId: "1:28787143220:web:83a8f3f62a42c3bab4d061",
+  measurementId: "G-2VCS54X9XJ"
+};
+
+const app = initializeApp(firebaseConfig);
+isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+const db = getFirestore(app);
+const receiptsCol = collection(db, "receipts");
+
 const parse=t=>t.trim().split('\n').map(l=>{const [code,name,qty,total,k]=l.split('|').map(s=>s.trim());return{code,name,qty:+qty,total:+total,kg:k==='k'}});
 const BASE=[{store:'אושר עד קריית ביאליק',date:'2026-12-02',items:parse(`7296102007365|חנוכיה קריסטל|1|19.90
 7290120320055|כוסות יהלום 250 מ״ל|3|10.00
@@ -164,14 +186,22 @@ const BASE=[{store:'אושר עד קריית ביאליק',date:'2026-12-02',ite
 137513|חטיפי גלידה קרמיסימו|1|49.90
 1780428|שלגוני לייט נסטלה|1|26.90
 6112015100942|מגב דגם 6|1|9.90`)}];
-const KEY='receipts-compare-v1';let mine=[];try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-let tab='cmp';const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
+
+const KEY='receipts-compare-v1';
+let mine=[];
+let cloudReady=false;
+try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+
+let tab='cmp';
+const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const all=()=>[...BASE,...mine].sort((a,b)=>a.date.localeCompare(b.date));
 const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+
 function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
 p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
+
 const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',add:'הוספה'};
 function render(){
 document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
@@ -180,16 +210,55 @@ const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(
 if(tab!=='all')L=L.filter(p=>p.h.length>1);
 if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
 L.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)||a.name.localeCompare(b.name,'he'));
-$('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
+$('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.${cloudReady?' · מסונכרן לענן':''}</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
+
 function addView(){$('m').innerHTML=`<form id="f"><div class="sum">שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
 <input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
 <textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
 mine.map((r,i)=>`<div class="h"><span>${day(r.date)}, ${esc(r.store)} (${r.items.length})</span><button data-del="${i}" style="width:auto">מחק</button></div>`).join('');
-$('f').onsubmit=e=>{e.preventDefault();const f=e.target.elements,items=parse(f.rows.value);
-const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
-if(bad>=0)return toast('שורה '+(bad+1)+' לא תקינה');
-mine.push({store:f.store.value.trim(),date:f.date.value,items});save('הקבלה נשמרה')}}
-function save(msg){try{localStorage.setItem(KEY,JSON.stringify(mine));toast(msg)}catch(e){toast('השמירה במכשיר נכשלה')}render()}
-document.onclick=e=>{const d=e.target.dataset;if(d.t){tab=d.t;render()}if(d.del!==undefined&&confirm('למחוק את הקבלה?')){mine.splice(+d.del,1);save('הקבלה נמחקה')}};
-$('q').oninput=()=>{if(tab==='add')tab='all';render()};render();
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const f=e.target.elements,items=parse(f.rows.value);
+  const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
+  if(bad>=0)return toast('שורה '+(bad+1)+' לא תקינה');
+  const receipt={store:f.store.value.trim(),date:f.date.value,items,createdAt:Date.now()};
+  try{
+    const ref=await addDoc(receiptsCol,receipt);
+    toast('הקבלה נשמרה בענן');
+    if(!cloudReady){mine.push({...receipt,id:ref.id});saveLocal();render();}
+  }catch(err){
+    console.error(err);
+    mine.push(receipt);saveLocal();toast('נשמר במכשיר בלבד (בדוק הרשאות Firestore)');render();
+  }
+}}
+
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(mine))}catch(e){}}
+
+onSnapshot(query(receiptsCol,orderBy('date','asc')),snap=>{
+  cloudReady=true;
+  mine=snap.docs.map(d=>({id:d.id,...d.data()}));
+  saveLocal();
+  render();
+},err=>{
+  console.warn('Firestore snapshot error:',err);
+  cloudReady=false;
+  render();
+});
+
+document.onclick=async e=>{
+  const d=e.target.dataset;
+  if(d.t){tab=d.t;render()}
+  if(d.del!==undefined&&confirm('למחוק את הקבלה?')){
+    const r=mine[+d.del];
+    if(r?.id){
+      try{await deleteDoc(doc(db,'receipts',r.id));toast('הקבלה נמחקה מהענן');}
+      catch(err){console.error(err);toast('מחיקה מהענן נכשלה');}
+    }else{
+      mine.splice(+d.del,1);saveLocal();toast('הקבלה נמחקה');render();
+    }
+  }
+};
+$('q').oninput=()=>{if(tab==='add')tab='all';render()};
+render();
 </script></body></html>
