@@ -6,7 +6,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,Arial,sans-serif}
 header{position:sticky;top:0;background:var(--brand);color:#fff;padding:12px}h1{font-size:20px;margin:0 0 8px}
 input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
-.tabs{display:flex;gap:6px;margin-top:8px}.tabs button{padding:8px 2px;font-size:14px}.tabs .on{background:#bbf7d0;color:#14211b;font-weight:700}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.tabs button{padding:8px 2px;font-size:14px}.tabs .on{background:#bbf7d0;color:#14211b;font-weight:700}
 main{padding:0 12px 40px;max-width:640px;margin:auto}
 .sum{padding:12px 0;color:var(--mut)}
 .it{background:var(--card);border-bottom:1px solid var(--line);padding:12px}
@@ -30,16 +30,17 @@ let tab='cmp';const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const all=()=>[...mine].sort((a,b)=>a.date.localeCompare(b.date));
 const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
-function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
-p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
+function products(){const P={};all().forEach(r=>{const M={};r.items.forEach(i=>{const x=M[i.code]||(M[i.code]={...i,qty:0,total:0});x.qty+=i.qty;x.total+=i.total});Object.values(M).forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
+p.h.push({date:r.date,store:r.store,price:i.total/i.qty})})});
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
-const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',rec:'קבלות',add:'הוספה'};
+const TABS={every:'בכל הקבלות',cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',rec:'קבלות',add:'הוספה'};
 function render(){
 if(!user){document.querySelector('.tabs').innerHTML='';$('m').innerHTML='<div class="sum">כדי לראות את הקבלות, התחבר.</div><button class="main" id="in">התחברות עם Google</button>';return}
 document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
 if(tab==='add')return addView();
 if(tab==='rec')return recView();
 const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(q));
+if(tab==='every')L=L.filter(p=>p.h.length===all().length);
 if(tab!=='all')L=L.filter(p=>p.h.length>1);
 if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
 L.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)||a.name.localeCompare(b.name,'he'));
