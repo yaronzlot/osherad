@@ -33,11 +33,12 @@ const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTi
 function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
 p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
-const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',add:'הוספה'};
+const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',rec:'קבלות',add:'הוספה'};
 function render(){
 if(!user){document.querySelector('.tabs').innerHTML='';$('m').innerHTML='<div class="sum">כדי לראות את הקבלות, התחבר.</div><button class="main" id="in">התחברות עם Google</button>';return}
 document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
 if(tab==='add')return addView();
+if(tab==='rec')return recView();
 const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(q));
 if(tab!=='all')L=L.filter(p=>p.h.length>1);
 if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
@@ -68,6 +69,9 @@ toast(out.join(' · '))}
 function stats(p){if(p.h.length<2)return'';const v=p.h.map(x=>x.price),lo=Math.min(...v),hi=Math.max(...v),n=v.length;
 const pts=v.map((y,i)=>`${5+i*290/(n-1)},${hi===lo?25:45-(y-lo)/(hi-lo)*40}`).join(' ');
 return `<div class="h"><span>נמוך ${money(lo)}</span><span>גבוה ${money(hi)}</span><span>אחרון ${money(v[n-1])}</span></div><svg viewBox="0 0 300 50" width="100%" direction="ltr"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`}
+const count=r=>r.items.reduce((s,i)=>s+(i.kg?1:i.qty),0);
+function recView(){const q=$('q').value.trim(),L=all().reverse().filter(r=>r.items.some(i=>(i.name+i.code).includes(q)));
+$('m').innerHTML=`<div class="sum">${L.length} קבלות, סה״כ ${money(L.reduce((s,r)=>s+ +sum(r),0))}</div>`+L.map(r=>`<details class="it"><summary><b>${day(r.date)}, ${esc(r.store)}</b><div class="h"><span>${count(r)} מוצרים</span><span>שולם ${money(+sum(r))}</span></div></summary>${r.items.filter(i=>(i.name+i.code).includes(q)).map(i=>`<div class="h"><span>${esc(i.name)} × ${i.qty}${i.kg?' ק״ג':''}</span><span>${money(i.total)}</span></div>`).join('')}</details>`).join('')}
 function addView(){$('m').innerHTML=`<button id="out">התנתקות</button><div class="sum">בחר קובצי קבלה (MHT, HTML או קובץ ייבוא JSON):</div><input type="file" id="file" multiple><form id="f"><div class="sum">או הקלדה ידנית. שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
 <input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
 <textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
