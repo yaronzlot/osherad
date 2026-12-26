@@ -14,390 +14,75 @@ main{padding:0 12px 40px;max-width:640px;margin:auto}
 .h{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-top:4px}
 .up{color:var(--up)}.down{color:var(--down)}
 form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight:700}
-.drop{margin-top:8px;border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;background:var(--card);cursor:pointer}
-.drop.over{border-color:var(--brand);background:#e8f5ee}
-.meta{margin-top:8px;font-size:14px;color:var(--mut)}
 #toast{position:fixed;bottom:16px;inset-inline:16px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;display:none}
 </style></head><body>
 <header><h1>השוואת מחירים מקבלות</h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
 <div class="tabs"></div></header><main id="m"></main><div id="toast"></div>
-
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-analytics.js";
-import {
-  getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, query, orderBy
-} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAGnm826m3sg70mljpR2iNRIAQuC_XFUGo",
-  authDomain: "osherad-c78ee.firebaseapp.com",
-  projectId: "osherad-c78ee",
-  storageBucket: "osherad-c78ee.firebasestorage.app",
-  messagingSenderId: "28787143220",
-  appId: "1:28787143220:web:83a8f3f62a42c3bab4d061",
-  measurementId: "G-2VCS54X9XJ"
-};
-
-const app = initializeApp(firebaseConfig);
-isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
-const db = getFirestore(app);
-const receiptsCol = collection(db, "receipts");
-
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,collection,doc,setDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const app=initializeApp({apiKey:"AIzaSyAGnm826m3sg70mljpR2iNRIAQuC_XFUGo",authDomain:"osherad-c78ee.firebaseapp.com",projectId:"osherad-c78ee",storageBucket:"osherad-c78ee.firebasestorage.app",messagingSenderId:"28787143220",appId:"1:28787143220:web:83a8f3f62a42c3bab4d061"});
+const auth=getAuth(app),db=getFirestore(app),col=()=>collection(db,'users',user.uid,'receipts');
 const parse=t=>t.trim().split('\n').map(l=>{const [code,name,qty,total,k]=l.split('|').map(s=>s.trim());return{code,name,qty:+qty,total:+total,kg:k==='k'}});
-const BASE=[{store:'אושר עד קריית ביאליק',date:'2026-12-02',items:parse(`7296102007365|חנוכיה קריסטל|1|19.90
-7290120320055|כוסות יהלום 250 מ״ל|3|10.00
-7290108351507|מרכך מקסימה אינספריי|2|39.80
-7290105968654|רביולי בטטה שטראוס|1|12.90
-3989539|רביולי גבינה קלאסי|1|12.90
-7290020711182|מוצרלה סיציליאנית|1|24.90
-7290019635659|קשקבל משולש|1|22.90
-7290011499365|חלומי 24% גד|1|13.90
-3726615|טופו הבית משק ויילר|4|19.60
-8005110170300|עגבניות חתוכות דק מוטי|2|30.00
-901640|פיתה זעתר|2|25.80
-901336|לחמניה מיוחדת|3|50.70
-901848|בייגלה|1|11.90
-9068825|אגוז קלוף|0.25|17.36|k
-9069051|פקאן טבעי|0.37|36.43|k
-9068856|בוטן קלוי|0.34|10.14|k
-2111337|רוטב עגבניות מרוכז|4|15.00
-208213|שעועית לבנה ברוטב יכין|2|17.80
-7290113192485|מלפפון בחומץ 10-12|3|28.50
-7290113192478|מלפפון במלח 10-12|1|9.50
-7290100700396|אורז יסמין סוגת 1 ק״ג|1|10.90
-211442|אורז פרסי סוגת 1 ק״ג|1|10.90
-8076809580144|פרפלה ברילה מס׳ 65|2|12.00
-8076802085936|פסטה ברילה קונצ׳ילה|1|6.00
-60880|ספגטי אסם 500 ג|1|4.90
-7290107871990|צינורות אסם 500 ג|1|4.90
-4015400598411|תחבושות אולוויז|1|34.90
-96619420100|תרסיס שמן קנולה קירקלנד|1|19.90
-7290100924457|כדוריות סוד לאסלה|2|20.00
-211503|סוכר סוגת 1 ק״ג|1|4.90
-7290119372560|צ׳יטוס קראנצ׳ בוטנים|3|11.70
-8745239|תפוצ׳יפס אקסטרה טבעי|1|3.90
-7290010117864|דוריטוס חריף אש|1|3.90
-66318|במבה 80 ג|1|3.90
-7290111566240|שניצל דק צמחוני צ׳ילי|1|29.90
-7290111566752|שניצל תירס טבעול 693 ג|1|29.90
-2253006|שום כתוש דורות 200 ג|2|29.80
-7290015855952|כרובית ארוזה|1|9.90
-7290019600053|עגבניות שרי עגול|1|20.90
-7290019693222|ברוקולי ערוגות|1|16.90
-9000900|בצל|0.84|4.11|k
-9001105|בטטה|2.32|11.37|k
-9000931|בצל אדום|0.83|4.89|k
-9005615|אבוקדו|1.18|5.76|k
-9000207|מלפפון|2.23|13.15|k
-9000504|כרוב לבן|1.52|4.41|k
-9009415|לבבות חסה קיסר|2|16.00
-9000122|עגבניה|1.33|9.18|k
-9009057|בזיליקום ערוגות|1|8.00
-9009026|תרד עלים ערוגות|1|8.00
-9009040|עלי רוקט ערוגות|1|11.90
-9009378|נענע ערוגות|1|3.67
-9009347|פטרוזיליה ערוגות|1|3.66
-9008975|כוסברה ערוגות|1|4.67
-8850206250592|רוטב סרירצ׳ה|1|15.90
-7290105366047|טחינה לבנה אחלה 400 ג|1|4.90
-4710964104916|שמן שומשום טהור|1|19.90
-7290104061431|חומוס עם צנוברים אחלה|1|9.90
-7290104061448|חומוס עם חריף אחלה|1|9.90
-7290110115869|קוקה קולה זירו 1.5 ל|4|31.60
-901046|פיקדון בקבוק|4|1.20
-7290116932033|חמאה תנובה 200 ג|3|26.70
-7290011018917|מארז קוקה קולה זירו|2|31.40
-901114|פיקדון פחיות|2|3.60
-4125721|שמנת לבישול 15%|3|27.90
-7290102396665|פרוסות גבינה נעם 15%|1|18.90
-7290014890671|גבינה בולגרית קלאסית|2|37.80
-2868996|קוטג׳ 5% טרה 250 ג|3|18.60
-7290012823602|נייר טואלט לבן סופט|1|29.90
-7290110565527|דנונה פרו טבעי 1.5%|4|24.00
-7290112495433|דליפקאן 400 ג|2|35.00
-7290114311328|חלב נטול לקטוז 2%|1|9.20
-7290110325619|משקה שיבולת שועל אלטרנטיב|1|12.20
-7290102398065|חלב טרה 3% 2 ליטר|1|14.40`)},{store:'אושר עד קריית ביאליק',date:'2026-12-24',items:parse(`8720181885594|תחליב דאב בניחוח עדי|2|15.80
-7290019600053|עגבניות שרי עגול|1|14.50
-7290019600022|עגבניות שרי ליקופן|1|15.50
-850022543043|מארז אוכמניות כ-300 ג|1|24.90
-739608182916|תות שדה כ-250 ג|1|18.90
-7290108351507|מרכך מקסימה אינספריי|2|39.80
-4015400598411|תחבושות אולוויז|1|34.90
-7290104857409|מגבונים קשת ללא בישום|2|19.80
-7290101869733|ג׳ל למדיח פיניש לימון|2|36.00
-7290017617824|טונה במים סטארקיסט 4|2|42.00
-7290112357113|גרגירי חומוס שטראוס|1|6.00
-7290110559014|שעועית שחורה שטראוס|2|12.00
-7290105369147|שוקולד פירות יער ספל|2|24.00
-901640|פיתה זעתר|1|12.90
-901336|לחמניה מיוחדת|4|67.60
-9069495|פאפיה|0.252|7.31|k
-7290017947921|לחמניות המבורגר אנג׳ל|1|7.90
-8005110170300|עגבניות חתוכות דק מוטי|2|35.00
-2111337|רוטב עגבניות מרוכז|4|15.00
-208329|תירס גרעינים יכין|2|16.00
-7290010429554|שמן זית כתית קלאסי|1|29.90
-8076809580144|פרפלה ברילה מס׳ 65|1|7.90
-7290100700396|אורז יסמין סוגת 1 ק״ג|1|10.90
-70353|מרק בצל אסם|1|19.90
-7290019245506|שמן קנולה אלומות 1 ל|2|15.80
-8006540847299|ראש למברשת שיניים חשמלית|1|69.90
-7290014325241|שומשום מיה 800 ג|1|19.90
-7290112968708|שניצל תירס טבעול 1.3|1|39.90
-8343572|אגרול סיני שף האופים|1|19.90
-8343619|פסטלים תפו״א שף האופים|1|19.90
-2757535|בורקס פילו אצבעות|1|15.00
-2109372|בורקס פילו גבינה|1|15.00
-2253006|שום כתוש דורות 200 ג|1|14.90
-7290010868292|תפוח אדמה לבן|1|29.90
-9003369|אפרסמון|1.494|20.77|k
-9001105|בטטה|3.156|18.62|k
-9008319|ענבים שחורים|0.716|18.54|k
-9005615|אבוקדו|1.112|7.67|k
-9001501|פלפל אדום|0.862|5.09|k
-9005172|קלמנטינה|1.482|8.74|k
-9001808|קישוא|1.134|7.82|k
-9001419|חציל|0.668|3.27|k
-9000122|עגבניה|1.710|11.80|k
-7290019693222|ברוקולי ערוגות|1|16.90
-9000511|כרוב אדום|1.510|7.40|k
-9000207|מלפפון|0.978|9.68|k
-9000504|כרוב לבן|1.436|4.16|k
-9009057|בזיליקום ערוגות|2|18.00
-7290118422785|רוטב סויה אסם|1|16.90
-7290118422686|רוטב צ׳ילי מתוק אסם|1|16.90
-8007178223547|קרם מצומצם עם חומץ בלסמי|1|22.90
-7290104061431|חומוס עם צנוברים אחלה|1|9.90
-7290015321211|כמון פרג 250 ג|1|25.90
-7290104061448|חומוס עם חריף אחלה|1|9.90
-4125721|שמנת לבישול 15%|2|18.60
-7290116932033|חמאה תנובה 200 ג|1|8.90
-7290102396672|פרוסות גבינה נעם 9%|1|27.90
-7290117268681|גאודה מגורדת|1|30.00
-7290019635031|מוצרלה בוראטה|2|30.00
-2133162|גבינה בולגרית קלאסית (2133162)|1|20.90
-7290014890145|גבינת שמנת טבעי|1|12.90
-7290020711069|גבינת שמנת זיתי קלמטה|1|14.90
-7290012823602|נייר טואלט לבן סופט|1|29.90
-191652|טישו קלינקס 3×90|1|9.90
-7290112495433|דליפקאן 400 ג|2|35.00
-7290107958035|מארז דנונה במתיקות 8|1|20.20
-7290114311328|חלב נטול לקטוז 2%|2|18.40
-7290102398065|חלב טרה 3% 2 ליטר|1|14.40
-137513|חטיפי גלידה קרמיסימו|1|49.90
-1780428|שלגוני לייט נסטלה|1|26.90
-6112015100942|מגב דגם 6|1|9.90`)}];
-
-const KEY='receipts-compare-v1';
-let mine=[];
-let cloudReady=false;
-try{mine=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
-
-let tab='cmp';
-const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
+let mine=[],user=null;
+let tab='cmp';const $=id=>document.getElementById(id),money=n=>'₪'+n.toFixed(2),day=d=>d.split('-').reverse().join('/');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const all=()=>[...BASE,...mine].sort((a,b)=>a.date.localeCompare(b.date));
-const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',3500)};
-
+const all=()=>[...mine].sort((a,b)=>a.date.localeCompare(b.date));
+const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
 function products(){const P={};all().forEach(r=>r.items.forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
 p.h.push({date:r.date,store:r.store,price:i.total/i.qty})}));
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
-
-function normCharset(cs){
-  const s=(cs||'utf-8').toLowerCase().replace(/[^a-z0-9-]/g,'');
-  if(s==='windows1255'||s==='cp1255')return 'windows-1255';
-  if(s==='iso88598'||s==='8859-8')return 'iso-8859-8';
-  return s||'utf-8';
-}
-
-function decodeBytes(bytes,charset){
-  try{return new TextDecoder(normCharset(charset)).decode(bytes)}
-  catch{return new TextDecoder('utf-8',{fatal:false}).decode(bytes)}
-}
-
-function decodeQuotedPrintable(input,charset){
-  const unwrapped=input.replace(/=\r?\n/g,'');
-  const bytes=[];
-  for(let i=0;i<unwrapped.length;i++){
-    const ch=unwrapped[i];
-    if(ch==='='&&/^[0-9A-Fa-f]{2}$/.test(unwrapped.slice(i+1,i+3))){
-      bytes.push(parseInt(unwrapped.slice(i+1,i+3),16));
-      i+=2;
-    }else bytes.push(unwrapped.charCodeAt(i)&0xff);
-  }
-  return decodeBytes(new Uint8Array(bytes),charset);
-}
-
-function decodeBase64(input,charset){
-  const bin=atob(input.replace(/\s+/g,''));
-  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
-  return decodeBytes(bytes,charset);
-}
-
-function extractHtmlFromMht(mhtText){
-  const bMatch=mhtText.match(/boundary="?([^"\r\n;]+)"?/i);
-  if(!bMatch)return mhtText;
-  const boundary=bMatch[1].replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-  const parts=mhtText.split(new RegExp(`--${boundary}(?:--)?`));
-  for(const part of parts){
-    if(!/Content-Type:\s*text\/html/i.test(part))continue;
-    const cs=part.match(/charset="?([^"\r\n;]+)"?/i)?.[1]||'utf-8';
-    const enc=(part.match(/Content-Transfer-Encoding:\s*([^\r\n;]+)/i)?.[1]||'').trim().toLowerCase();
-    const idx=part.search(/\r?\n\r?\n/);
-    if(idx===-1)continue;
-    const body=part.slice(idx).replace(/^\r?\n\r?\n/,'').trim();
-    if(enc==='quoted-printable')return decodeQuotedPrintable(body,cs);
-    if(enc==='base64')return decodeBase64(body,cs);
-    return body;
-  }
-  return mhtText;
-}
-
-function parseNum(s){
-  const n=parseFloat(String(s||'').replace(/[^\d.-]/g,''));
-  return Number.isFinite(n)?n:NaN;
-}
-
-function parseMhtReceipt(mhtText){
-  const html=extractHtmlFromMht(mhtText);
-  const docHtml=new DOMParser().parseFromString(html,'text/html');
-  const text=(docHtml.body?.innerText||docHtml.body?.textContent||'').replace(/\u00a0/g,' ');
-
-  let store='';
-  const storeMatch=text.match(/אושר\s*עד[^\n\r]*/);
-  if(storeMatch){
-    store=storeMatch[0].split(/[–—-]/)[0].trim();
-    const branchMatch=text.match(/(?:סניף|קריית\s+[^\n\r,]+|תל\s+אביב[^\n\r,]*|ירושלים[^\n\r,]*|חיפה[^\n\r,]*|בני\s+ברק[^\n\r,]*|אשדוד[^\n\r,]*|באר\s+שבע[^\n\r,]*)/);
-    if(branchMatch&&!store.includes(branchMatch[0].trim()))store+=' '+branchMatch[0].trim();
-  }
-
-  let date='';
-  const dmy=text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/);
-  if(dmy){
-    const d=dmy[1].padStart(2,'0'),m=dmy[2].padStart(2,'0');
-    const y=dmy[3].length===2?'20'+dmy[3]:dmy[3];
-    date=`${y}-${m}-${d}`;
-  }
-
-  const rows=[];
-  for(const tr of docHtml.querySelectorAll('tr')){
-    const cells=[...tr.querySelectorAll('th,td')].map(c=>c.textContent.replace(/\s+/g,' ').trim()).filter(Boolean);
-    if(cells.length<3)continue;
-    const codeMatch=cells.find(c=>/^\d{5,14}$/.test(c));
-    const nums=cells.map(parseNum).filter(n=>!Number.isNaN(n));
-    if(!codeMatch||nums.length<2)continue;
-
-    const code=codeMatch;
-    const total=nums[nums.length-1];
-    let qty=1,kg=false;
-    const kgCell=cells.find(c=>/(\d+(?:[.,]\d+)?)\s*(?:ק"ג|ק״ג|kg)\b/i.test(c));
-    if(kgCell){
-      const m=kgCell.match(/(\d+(?:[.,]\d+)?)\s*(?:ק"ג|ק״ג|kg)\b/i);
-      if(m){qty=parseNum(m[1]);kg=true;}
-    }else if(nums.length>=3){
-      const cand=nums.find(n=>n!==+code&&n!==total&&n>0&&n<100);
-      if(cand)qty=cand;
-    }
-
-    const name=cells
-      .filter(c=>c!==code&&c!==kgCell&&!/^[₪\d.,\s-]+$/.test(c))
-      .sort((a,b)=>b.length-a.length)[0]||'פריט ללא שם';
-
-    if(code&&qty>0&&total>0)rows.push(`${code}|${name}|${qty}|${total.toFixed(2)}${kg?'|k':''}`);
-  }
-
-  return{store,date,rowsText:rows.join('\n'),count:rows.length};
-}
-
 const TABS={cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',add:'הוספה'};
 function render(){
+if(!user){document.querySelector('.tabs').innerHTML='';$('m').innerHTML='<div class="sum">כדי לראות את הקבלות, התחבר.</div><button class="main" id="in">התחברות עם Google</button>';return}
 document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
 if(tab==='add')return addView();
 const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(q));
 if(tab!=='all')L=L.filter(p=>p.h.length>1);
 if(tab==='up')L=L.filter(p=>p.diff>0);if(tab==='down')L=L.filter(p=>p.diff<0);
 L.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct)||a.name.localeCompare(b.name,'he'));
-$('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.${cloudReady?' · מסונכרן לענן':''}</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
-
-function addView(){$('m').innerHTML=`
-<div id="drop" class="drop">גרור לכאן קובץ <b>.mht / .mhtml</b> או לחץ לבחירה<input id="mhtFile" type="file" accept=".mht,.mhtml,message/rfc822,text/html" hidden></div>
-<div id="mhtMeta" class="meta"></div>
-<form id="f"><div class="sum">שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
+$('m').innerHTML=`<div class="sum">${L.length} מוצרים. המחיר ליחידה או לק״ג, אחרי מבצעים.</div>`+(L.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${p.diff>0?'up':p.diff<0?'down':''}">${p.h.length<2?money(p.h[0].price):p.diff?(p.diff>0?'▲ ':'▼ ')+Math.abs(p.pct).toFixed(0)+'%':'ללא שינוי'}</span></div>${stats(p)}${p.h.map(x=>`<div class="h"><span>${day(x.date)}, ${esc(x.store)}</span><span>${money(x.price)}${p.kg?' לק״ג':''}</span></div>`).join('')}</div>`).join('')||'<div class="it">לא נמצאו מוצרים. נסה חיפוש או לשונית אחרת.</div>')}
+function mhtHtml(buf){const raw=byteString(buf),bin=s=>Uint8Array.from(s,c=>c.charCodeAt(0)&255);
+const utf=new TextDecoder('utf-8');const b=raw.match(/boundary="?([^"\r\n;]+)/i);
+if(!/^(From:|MIME-Version|Snapshot-Content)/im.test(raw.slice(0,600))||!b)return utf.decode(buf);
+for(const part of raw.split('--'+b[1])){const m=part.match(/\r?\n\r?\n/);if(!m)continue;const head=part.slice(0,m.index);
+if(!/Content-Type:\s*text\/html/i.test(head))continue;let body=part.slice(m.index+m[0].length);
+if(/quoted-printable/i.test(head))body=body.replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+if(/base64/i.test(head))body=atob(body.replace(/\s/g,''));
+return utf.decode(bin(body))}
+return ''}
+function byteString(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return s}
+function readReceipt(buf){const doc=new DOMParser().parseFromString(mhtHtml(buf),'text/html'),txt=(el,s)=>(el.querySelector(s)?.textContent||'').trim(),num=s=>parseFloat(s.replace(/[^\d.\-]/g,''));
+const items=[];doc.querySelectorAll('#items-table tr').forEach(tr=>{const name=txt(tr,'.i-name'),code=[...tr.querySelectorAll('.i-code')].map(e=>e.textContent.trim()).find(Boolean);
+const q=txt(tr,'.i-quantity'),total=num(txt(tr,'.i-price, .i-total'));if(name&&code&&parseFloat(q)>0&&!isNaN(total))items.push({code,name,qty:parseFloat(q),total,kg:q.includes('ק"ג')})});
+const d=txt(doc,'.p-datetime').match(/(\d{2})\.(\d{2})\.(\d{4})/);if(!items.length||!d)return null;
+return{store:'אושר עד '+txt(doc,'.p-store'),date:`${d[3]}-${d[2]}-${d[1]}`,items,printed:num(txt(doc,'#big-total'))}}
+const sum=r=>r.items.reduce((s,i)=>s+i.total,0).toFixed(2);
+async function loadFiles(files){const out=[];for(const f of files){if(f.name.endsWith('.json')){try{const L=JSON.parse(await f.text());for(const x of L)await add(x);out.push('יובאו '+L.length+' קבלות')}catch(e){fail(e)}continue}
+let r=null;try{r=readReceipt(await f.arrayBuffer())}catch(e){}
+if(!r){out.push(f.name+': לא נמצאה קבלה');continue}
+if(all().some(x=>x.date===r.date&&sum(x)===sum(r))){out.push(day(r.date)+': הקבלה כבר קיימת');continue}
+const off=Math.abs(sum(r)-r.printed)>.05;delete r.printed;try{await add(r)}catch(e){fail(e);continue}out.push(day(r.date)+': נקלטו '+r.items.length+' שורות'+(off?', הסכום לא תואם לקבלה':''))}
+toast(out.join(' · '))}
+function stats(p){if(p.h.length<2)return'';const v=p.h.map(x=>x.price),lo=Math.min(...v),hi=Math.max(...v),n=v.length;
+const pts=v.map((y,i)=>`${5+i*290/(n-1)},${hi===lo?25:45-(y-lo)/(hi-lo)*40}`).join(' ');
+return `<div class="h"><span>נמוך ${money(lo)}</span><span>גבוה ${money(hi)}</span><span>אחרון ${money(v[n-1])}</span></div><svg viewBox="0 0 300 50" width="100%" direction="ltr"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2"/></svg>`}
+function addView(){$('m').innerHTML=`<button id="out">התנתקות</button><div class="sum">בחר קובצי קבלה (MHT, HTML או קובץ ייבוא JSON):</div><input type="file" id="file" multiple><form id="f"><div class="sum">או הקלדה ידנית. שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
 <input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
-<textarea name="rows" rows="10" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
+<textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
 mine.map((r,i)=>`<div class="h"><span>${day(r.date)}, ${esc(r.store)} (${r.items.length})</span><button data-del="${i}" style="width:auto">מחק</button></div>`).join('');
-
-const form=$('f'),fileInput=$('mhtFile'),drop=$('drop'),meta=$('mhtMeta');
-
-async function handleMhtFile(file){
-  if(!file)return;
-  try{
-    const buf=await file.arrayBuffer();
-    const raw=new TextDecoder('utf-8',{fatal:false}).decode(buf);
-    const parsed=parseMhtReceipt(raw);
-    if(parsed.store)form.elements.store.value=parsed.store;
-    if(parsed.date)form.elements.date.value=parsed.date;
-    if(parsed.rowsText)form.elements.rows.value=parsed.rowsText;
-    meta.textContent=parsed.count
-      ?`נקלטו ${parsed.count} שורות מתוך ${file.name} — בדוק ודלג על שמירה אם צריך`
-      :`הקובץ ${file.name} נקרא, אך לא זוהו שורות טבלה אוטומטית`;
-    toast(parsed.count?`חולצו ${parsed.count} פריטים`:'לא זוהו פריטים אוטומטית');
-  }catch(err){
-    console.error(err);
-    toast('שגיאה בקריאת קובץ MHT');
-  }
-}
-
-drop.onclick=()=>fileInput.click();
-fileInput.onchange=()=>handleMhtFile(fileInput.files?.[0]);
-drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
-drop.ondragleave=()=>drop.classList.remove('over');
-drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');handleMhtFile(e.dataTransfer?.files?.[0])};
-
-form.onsubmit=async e=>{
-  e.preventDefault();
-  const f=e.target.elements,items=parse(f.rows.value);
-  const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
-  if(bad>=0)return toast('שורה '+(bad+1)+' לא תקינה');
-  const receipt={store:f.store.value.trim(),date:f.date.value,items,createdAt:Date.now()};
-  try{
-    const ref=await addDoc(receiptsCol,receipt);
-    toast('הקבלה נשמרה בענן');
-    if(!cloudReady){mine.push({...receipt,id:ref.id});saveLocal();render();}
-  }catch(err){
-    console.error(err);
-    mine.push(receipt);saveLocal();toast('נשמר במכשיר בלבד (בדוק הרשאות Firestore)');render();
-  }
-}}
-
-function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(mine))}catch(e){}}
-
-onSnapshot(query(receiptsCol,orderBy('date','asc')),snap=>{
-  cloudReady=true;
-  mine=snap.docs.map(d=>({id:d.id,...d.data()}));
-  saveLocal();
-  render();
-},err=>{
-  console.warn('Firestore snapshot error:',err);
-  cloudReady=false;
-  render();
-});
-
-document.onclick=async e=>{
-  const d=e.target.dataset;
-  if(d.t){tab=d.t;render()}
-  if(d.del!==undefined&&confirm('למחוק את הקבלה?')){
-    const r=mine[+d.del];
-    if(r?.id){
-      try{await deleteDoc(doc(db,'receipts',r.id));toast('הקבלה נמחקה מהענן');}
-      catch(err){console.error(err);toast('מחיקה מהענן נכשלה');}
-    }else{
-      mine.splice(+d.del,1);saveLocal();toast('הקבלה נמחקה');render();
-    }
-  }
-};
-$('q').oninput=()=>{if(tab==='add')tab='all';render()};
-render();
+$('file').onchange=e=>loadFiles([...e.target.files]);
+$('f').onsubmit=e=>{e.preventDefault();const f=e.target.elements,items=parse(f.rows.value);
+const bad=items.findIndex(i=>!i.code||!i.name||!(i.qty>0)||!(i.total>0));
+if(bad>=0)return toast('שורה '+(bad+1)+' לא תקינה');
+add({store:f.store.value.trim(),date:f.date.value,items}).then(()=>toast('הקבלה נשמרה'),fail)}}
+const rid=r=>r.date+'_'+Math.round(sum(r)*100);
+async function add(r){await setDoc(doc(col(),rid(r)),{store:r.store,date:r.date,items:r.items})}
+const fail=e=>toast(e.code==='permission-denied'?'אין הרשאה. בדוק את חוקי Firestore':'שגיאה: '+(e.code||e.message));
+let stop;onAuthStateChanged(auth,u=>{user=u;stop&&stop();mine=[];render();
+if(u)stop=onSnapshot(col(),s=>{mine=s.docs.map(d=>d.data());if(tab!=='add'||!document.activeElement.closest('#f'))render()},fail)});
+document.onclick=e=>{const d=e.target.dataset;
+if(e.target.id==='in')signInWithPopup(auth,new GoogleAuthProvider()).catch(fail);if(e.target.id==='out')signOut(auth);if(d.t){tab=d.t;render()}if(d.del!==undefined&&confirm('למחוק את הקבלה?')){deleteDoc(doc(col(),rid(mine[+d.del]))).then(()=>toast('הקבלה נמחקה'),fail)}};
+$('q').oninput=()=>{if(!user)return;if(tab==='add')tab='all';render()};render();
 </script></body></html>
