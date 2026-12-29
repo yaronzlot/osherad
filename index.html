@@ -16,7 +16,7 @@ main{padding:0 12px 40px;max-width:640px;margin:auto}
 form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight:700}
 #toast{position:fixed;bottom:16px;inset-inline:16px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;display:none}
 </style></head><body>
-<header><button id="install" hidden style="margin-bottom:8px">📲 התקנת האפליקציה</button><h1>השוואת מחירים מקבלות <small style="font-size:12px;font-weight:400;opacity:.75">גרסה <bdi>1.0.0</bdi></small></h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
+<header><button id="install" hidden style="margin-bottom:8px">📲 התקנת האפליקציה</button><h1>השוואת מחירים מקבלות <small style="font-size:12px;font-weight:400;opacity:.75">גרסה <bdi>1.1.0</bdi></small></h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
 <div class="tabs"></div></header><main id="m"></main><div id="toast"></div>
 <script>
 let prompt_=null;const btn=document.getElementById('install');
@@ -40,11 +40,12 @@ const toast=s=>{const t=$('toast');t.textContent=s;t.style.display='block';setTi
 function products(){const P={};all().forEach(r=>{const M={};r.items.forEach(i=>{const x=M[i.code]||(M[i.code]={...i,qty:0,total:0});x.qty+=i.qty;x.total+=i.total});Object.values(M).forEach(i=>{const p=P[i.code]||(P[i.code]={code:i.code,name:i.name,kg:i.kg,h:[]});
 p.h.push({date:r.date,store:r.store,price:i.total/i.qty})})});
 return Object.values(P).map(p=>{const a=p.h[0].price,b=p.h[p.h.length-1].price;p.diff=Math.abs(b-a)<.015?0:b-a;p.pct=p.diff/a*100;return p})}
-const TABS={every:'בכל הקבלות',cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',rec:'קבלות',add:'הוספה'};
+const TABS={every:'בכל הקבלות',cmp:'בשתי קניות+',up:'התייקרו',down:'הוזלו',all:'כל המוצרים',rec:'קבלות',add:'הוספה',tips:'המלצות'};
 function render(){
 if(!user){document.querySelector('.tabs').innerHTML='';$('m').innerHTML='<div class="sum">כדי לראות את הקבלות, התחבר.</div><button class="main" id="in">התחברות עם Google</button>';return}
 document.querySelector('.tabs').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
 if(tab==='add')return addView();
+if(tab==='tips')return tipsView();
 if(tab==='rec')return recView();
 const q=$('q').value.trim();let L=products().filter(p=>(p.name+p.code).includes(q));
 if(tab==='every')L=L.filter(p=>p.h.length===all().length);
@@ -82,6 +83,16 @@ let order='asc';
 function recView(){const q=$('q').value.trim(),L=all().reverse().filter(r=>r.items.some(i=>(i.name+i.code).includes(q)));
 $('m').innerHTML=`<div class="sum">${L.length} קבלות, סה״כ ${money(L.reduce((s,r)=>s+ +sum(r),0))}</div><select id="ord">${[['asc','מחיר: מהקטן לגדול'],['desc','מחיר: מהגדול לקטן'],['orig','לפי סדר הקבלה']].map(([v,n])=>`<option value="${v}" ${v===order?'selected':''}>${n}</option>`).join('')}</select>`+L.map(r=>`<details class="it"><summary><b>${day(r.date)}, ${esc(r.store)}</b><div class="h"><span>${count(r)} מוצרים</span><span>שולם ${money(+sum(r))}</span></div></summary>${r.items.filter(i=>(i.name+i.code).includes(q)).sort((a,b)=>order==='orig'?0:order==='asc'?a.total-b.total:b.total-a.total).map(i=>`<div class="h"><span>${esc(i.name)} × ${i.qty}${i.kg?' ק״ג':''}</span><span>${money(i.total)}</span></div>`).join('')}</details>`).join('');
 $('ord').onchange=e=>{order=e.target.value;recView()}}
+function tipsView(){const q=$('q').value.trim();
+const L=products().filter(p=>p.h.length>1&&(p.name+p.code).includes(q)).map(p=>{const v=p.h.map(x=>x.price),prev=v.slice(0,-1);
+p.last=v[v.length-1];p.avg=prev.reduce((s,x)=>s+x,0)/prev.length;p.lo=Math.min(...v);p.gap=(p.last-p.avg)/p.avg*100;return p});
+const buy=L.filter(p=>p.gap<=-5).sort((a,b)=>a.gap-b.gap),avoid=L.filter(p=>p.gap>=10).sort((a,b)=>b.gap-a.gap),
+usual=L.filter(p=>p.gap>-5&&p.gap<10&&p.h.length>=3).sort((a,b)=>b.h.length-a.h.length);
+const sec=(title,cls,list,tip)=>`<details class="it" ${cls?'open':''}><summary><b class="${cls}">${title} (${list.length})</b></summary>${list.map(p=>`<div class="it"><div class="top"><span>${esc(p.name)}</span><span class="${cls}">${money(p.last)}${p.kg?' לק״ג':''}</span></div><div class="h"><span>${tip(p)}</span></div></div>`).join('')||'<div class="h">אין כרגע מוצרים</div>'}</details>`;
+$('m').innerHTML='<div class="sum">לפי המחיר בקנייה האחרונה שלך לעומת הממוצע בקניות הקודמות. בדוק את המחיר על המדף.</div>'
++sec('✅ כדאי לקנות','down',buy,p=>`זול ב-${Math.abs(p.gap).toFixed(0)}% מהממוצע (${money(p.avg)}). נרשם ב-${day(p.h[p.h.length-1].date)}`)
++sec('⛔ להימנע או לחכות','up',avoid,p=>`יקר ב-${p.gap.toFixed(0)}% מהממוצע. כדאי לקנות עד ${money(p.avg)}, הכי זול ששילמת ${money(p.lo)}`)
++sec('🛒 קבועים במחיר רגיל','',usual,p=>`נקנה ${p.h.length} פעמים, ממוצע קודם ${money(p.avg)}`)}
 function addView(){$('m').innerHTML=`<button id="out">התנתקות</button><div class="sum">בחר קובצי קבלה (MHT, HTML או קובץ ייבוא JSON):</div><input type="file" id="file" multiple><form id="f"><div class="sum">או הקלדה ידנית. שורה לכל מוצר: ברקוד|שם|כמות|סה״כ. למוצר שקיל מוסיפים |k</div>
 <input name="store" placeholder="שם החנות" required><input name="date" type="date" required>
 <textarea name="rows" rows="8" placeholder="7290012823602|נייר טואלט|1|29.90" required></textarea><button class="main">שמור קבלה</button></form>`+
