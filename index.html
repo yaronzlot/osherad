@@ -1,5 +1,5 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14532d"><title>השוואת מחירים מקבלות</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14532d"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>השוואת מחירים מקבלות</title>
 <style>
 :root{--bg:#f3f6f4;--card:#fff;--ink:#14211b;--mut:#5d6b64;--line:#d8e0db;--brand:#14532d;--up:#b42318;--down:#087443}
 @media(prefers-color-scheme:dark){:root{--bg:#101613;--card:#19221d;--ink:#e8efeb;--mut:#9aaba2;--line:#2c3a32;--up:#ff8a7e;--down:#5fd39a}}
@@ -16,8 +16,15 @@ main{padding:0 12px 40px;max-width:640px;margin:auto}
 form>*{margin-top:8px}button.main{background:var(--brand);color:#fff;font-weight:700}
 #toast{position:fixed;bottom:16px;inset-inline:16px;background:var(--ink);color:var(--bg);padding:12px;border-radius:8px;display:none}
 </style></head><body>
-<header><h1>השוואת מחירים מקבלות</h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
+<header><button id="install" hidden style="margin-bottom:8px">📲 התקנת האפליקציה</button><h1>השוואת מחירים מקבלות <small style="font-size:12px;font-weight:400;opacity:.75">גרסה <bdi>1.0.0</bdi></small></h1><input id="q" placeholder="חיפוש מוצר או ברקוד">
 <div class="tabs"></div></header><main id="m"></main><div id="toast"></div>
+<script>
+let prompt_=null;const btn=document.getElementById('install');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;btn.hidden=false});
+btn.onclick=async()=>{if(!prompt_)return;prompt_.prompt();await prompt_.userChoice;prompt_=null;btn.hidden=true};
+addEventListener('appinstalled',()=>btn.hidden=true);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
